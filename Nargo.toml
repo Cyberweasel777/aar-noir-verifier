@@ -1,0 +1,7 @@
+[package]
+name = "aar_verifier"
+type = "lib"
+authors = ["Andrew Glaz"]
+compiler_version = ">=1.0.0-beta.1"
+
+[dependencies]
