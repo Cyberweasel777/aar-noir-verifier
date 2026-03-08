@@ -95,6 +95,54 @@ fn execute_with_proof(receipt: AARReceiptProof) {
 }
 ```
 
+## Registry Contract
+
+This repo now includes an Aztec registry contract scaffold at `src/registry.nr` with event types in `src/events.nr`.
+It adds an on-chain anchoring layer on top of the existing private AAR verifier circuit in `src/main.nr`.
+
+### On-chain Layer
+
+- `anchor_receipt(...)` (private): accepts the full `AARReceiptProof` + verifier public inputs, runs ZK verification through the imported verifier function, stores anchor metadata in private note-based storage keyed by `proof_hash`, and emits anchor events.
+- `verify_receipt(proof_hash)` (public): returns whether the receipt has been anchored.
+- `get_receipt_count()` (public): returns total anchored receipts.
+
+Storage model:
+- Private note map: `proof_hash -> AnchorMeta { block_number, timestamp, anchor_id }`
+- Public index: `proof_hash -> bool` for public existence checks
+- Public counter: anchored receipt count
+
+### king-backend REST Integration
+
+Suggested REST shape for a backend service (e.g. king-backend) that bridges clients and Aztec:
+
+- `POST /api/v1/aar/anchor`
+  - Body: `{ receipt, authorizedKeys, numAuthorized, minTimestamp, maxTimestamp, anchorId, proofHash }`
+  - Action: builds and sends private `anchor_receipt` tx
+  - Response: `{ txHash, proofHash }`
+- `GET /api/v1/aar/verify/:proofHash`
+  - Action: calls public `verify_receipt`
+  - Response: `{ proofHash, anchored: boolean }`
+- `GET /api/v1/aar/count`
+  - Action: calls public `get_receipt_count`
+  - Response: `{ count }`
+
+### Deploying to Aztec Sandbox/Testnet
+
+1. Compile Noir:
+   ```bash
+   nargo compile
+   ```
+2. Configure deploy env vars:
+   ```bash
+   export NETWORK=sandbox         # or testnet
+   export DEPLOYER=accounts:test0 # set your wallet alias/account for target network
+   ```
+3. Deploy:
+   ```bash
+   ./scripts/deploy.sh
+   ```
+4. The script writes the deployed address to `.registry-address` when detected.
+
 ## Links
 
 - [AAR Spec](https://github.com/Cyberweasel777/agent-action-receipt-spec)
